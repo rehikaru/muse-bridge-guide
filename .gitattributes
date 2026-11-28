@@ -1,0 +1,4 @@
+# Windows で取ってきても、bash の台本は LF のままにする（CRLF だと bash が壊れる）
+*.sh text eol=lf
+tests/stub/claude text eol=lf
+*.md text eol=lf

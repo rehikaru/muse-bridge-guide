@@ -1,0 +1,7 @@
+# 受付が PC で作る物（上げない）
+frontdesk/jobs/
+frontdesk/serve.lock/
+frontdesk/serve.alive
+frontdesk/start-frontdesk.cmd
+# トークン（パスワードと同じ。絶対に上げない）
+frontdesk/claude-token
