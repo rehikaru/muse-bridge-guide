@@ -1,11 +1,13 @@
 # Muse と Claude Code の連携手順（SSH 版）
 
+[English](README.en.md)
+
 ## 概要
 
 Muse と自宅 PC の Claude Code を SSH で連携させる手順書。Muse のチャットから Claude Code へ作業を依頼し、結果をチャットで受け取る構成。Muse 側から実行できる処理は、依頼を置く受付（front.sh）のみに限定。
 
 > **非公式の配布物。** 個人による作成。Muse・Claude・Claude Code・Tailscale の各社とは無関係。
-> Muse 公式の「ガジェット」の仕組み（SDK）が利用可能な場合は、そちらが正規の方法（ガジェット版の手順書は別途あり）。
+> Muse 公式の「ガジェット」の仕組み（SDK）が利用可能な場合は、そちらが正規の方法（ガジェット版の手順書: https://github.com/rehikaru/muse-gadget-guide ）。
 
 ## 構成
 
@@ -30,6 +32,19 @@ Muse と自宅 PC の Claude Code を SSH で連携させる手順書。Muse の
 
 ## 手順
 
+### AI による導入（推奨）
+
+PC の Claude Code に次の文を渡すと、Claude Code が [AGENTS.md](AGENTS.md)（AI 向けの導入指示書）に従って導入を進める。Muse 側の作業は、Claude Code が示す文を人が Muse のチャットに貼って依頼。人の作業は、Tailscale のログイン・管理者の PowerShell での実行・Muse との文の受け渡しなどに限定（一覧は AGENTS.md の「人の作業」）。
+
+```
+https://github.com/rehikaru/muse-bridge-guide を ~/muse-bridge-guide に取得し、その AGENTS.md に従って、Muse とこの PC の Claude Code を SSH で連携させて。人の作業が要る所は 1 つずつ指示して。
+```
+
+- 事前に必要なもの: Claude Code の導入とログイン（手順 2）
+- トークンは、AI に渡さず、AI が示すコマンドを自分の Git Bash で実行して入力
+
+### 手順の一覧（人が進める場合も同じ）
+
 | 順 | 作業 | 章 |
 |---|---|---|
 | 1 | 必要なものと各自の値（PC のフォルダ名など）の確認 | 3-1 |
@@ -37,7 +52,7 @@ Muse と自宅 PC の Claude Code を SSH で連携させる手順書。Muse の
 | 3 | SSH の接続経路の準備 | 3-3 |
 | 4 | 受付（front.sh）の配置と係の起動 | 3-4 |
 | 5 | 往復テスト（3 項目） | 3-5 |
-| 6 | Muse の鍵で実行可能な処理を受付のみに限定（強く推奨） | 3-6 |
+| 6 | Muse の鍵で実行可能な処理を受付のみに限定（必須） | 3-6 |
 | 7 | Muse への運用ルールの受け渡し | 4 章 |
 
 - 各手順末尾の「確かめ」の通過後に次の手順へ
@@ -49,12 +64,16 @@ Muse と自宅 PC の Claude Code を SSH で連携させる手順書。Muse の
 - Muse が SSH を利用できない環境では使用不可（ガジェット版を使用）
 - Claude Code の読み書きは作業用フォルダ 1 つに限定
 - PC の電源断・未サインインの間は、依頼の処理が停止
+- 3-3 から 3-6 までの間は、Muse の鍵で PC の任意の操作が可能（管理者のアカウントなら PC 全体）。3-6 の制限は省略不可
+- データの流れ: 依頼文と結果は Muse を経由し、依頼文は PC 上の Claude Code から Anthropic のサービスへ送信。自分以外の人に使わせる場合は、使う前にこの流れの説明が必要
+- 元に戻す手順は「6. ふだんの使い方」の「全部消す（元に戻す）」に記載
 
 ## リポジトリの構成
 
 | ファイル | 内容 |
 |---|---|
 | `README.md` | 本手順書 |
+| `AGENTS.md`・`CLAUDE.md` | AI 向けの導入指示書（Claude Code は CLAUDE.md から読み込み） |
 | `frontdesk/front.sh` | 受付スクリプト（PC の `~/frontdesk/` に配置） |
 | `tests/run-tests.sh` | front.sh の自動試験（本物の Claude Code は不使用）。`bash tests/run-tests.sh` |
 | `tests/stub/claude` | 試験用の Claude Code の代替スクリプト |
@@ -171,10 +190,10 @@ claude setup-token
 ```
 
    - 画面の案内に従ってログインすると、最後に `sk-ant-` で始まる長い文字列が出ます。これがトークンです
-   - 次を打ち、トークンを貼り付けて Enter、続けて `Ctrl+D` を押します（貼り付けで改行が入っても、front.sh が取り除きます）
+   - 次を打って Enter を押します。何も出ませんが、そのままトークンを貼り付けて、もう一度 Enter を押します（貼った文字は画面に出ません）
 
 ```bash
-cat > ~/frontdesk/claude-token
+( umask 077; read -rs t; printf %s "$t" > ~/frontdesk/claude-token; unset t )
 ```
 
    - トークンはパスワードと同じです。人に見せない・チャットに書かない・GitHub に上げない（`.gitignore` に入れてあります）
@@ -219,6 +238,8 @@ nohup ~/bin/tailscaled --tun=userspace-networking --state=$HOME/.tailscale/tails
   - 指定の名前（`--tun=userspace-networking`・`--state`・`--socket`・`nc`）は、Tailscale の公式の説明（kb/1112・kb/1053・kb/1080）にある物です
   - この組み合わせ（管理者なし＋ProxyCommand）は、作った人の環境ではまだ試していません。通らないときは、Muse の機械で `sudo` を使える形にするのが確かです
 - Tailscale の管理画面（https://login.tailscale.com/admin/machines ）で、PC と Muse の機械の「…」→「Disable key expiry」を選びます。選ばないと、半年ほどで急につながらなくなります
+  - これは、安全と手間の引きかえです。期限を止めると、機械をなくしたり乗っ取られたりしたときも、つながりが自動では切れません。そのときや、使わなくなったときは、同じ画面でその機械を「Remove」します
+- `curl … | sh`（Muse 側）は、Tailscale の公式の入れ方です（https://tailscale.com/download/linux ）。公式のページ以外の同じような命令は使いません
 
 PC の Tailscale のアイコンを右クリックすると、PC の名前が出ます。これを `<PC名>` としてメモします。
 
@@ -295,6 +316,7 @@ if (whoami /groups | Select-String 'S-1-5-32-544') {
 
 - 自分が管理者かどうかで、鍵の置き場所が変わります。この貼り付けは、正しい方に置きます
 - `鍵を置きました` と出れば終わりです
+- **注意:** この時点では、Muse の鍵で PC の何でもできます（管理者のアカウントなら PC 全体）。3-5 の往復テストが通ったら、すぐに 3-6 で受付だけに絞ります。3-6 は省略しません
 
 **本人がやる（その 2）:** 続けて、パスワードでのログインを止めます（鍵だけにします）。
 
@@ -428,7 +450,7 @@ ssh musepc 'bash ~/frontdesk/front.sh main --result test-c2' < /dev/null
 - 1 つめで `@@JOB: test-c2` が返り、SSH が終われば成功です
 - 2 つめを 10 秒おきに何度か打ち、答えが返れば成功です
 
-### 3-6. 仕上げ: 鍵でできることを受付だけに絞る（強くおすすめ）
+### 3-6. 仕上げ: 鍵でできることを受付だけに絞る（必須）
 
 今のままだと、Muse の鍵で PC の何でもできます。Muse が乗っ取られたときに備えて、鍵で使える命令を受付の 3 つ（頼む・答えを取る・様子を見る）だけにします。
 
@@ -484,7 +506,7 @@ Claude Code に許す操作は、最初は少なくしてあります。
 - 許している: `work` の中のファイルを読む・探す・書く、`date` コマンド（後ろに何も付けない形だけ）
 - 読めない・書けない: `work` の外すべて（`frontdesk`・鍵・ほかの書類）、`work` の中の `.claude`（Claude Code の設定）と `.env`
 - 書けない: `work` の中の `CLAUDE.md`・`CLAUDE.local.md`・`.mcp.json`（これも Claude Code の設定）
-- 念のため名指しで断る: `~/frontdesk` と `~/.musegadget`（トークンが入っている）を読むこと
+- 念のため名指しで断る: `~/frontdesk` と `~/.musegadget`（ガジェット版も使う場合のトークンの置き場所）を読むこと
 - 断る物は front.sh の `DENIED_TOOLS=` の行です。ここは減らしません
 - 断られる: それ以外の命令（ファイルの削除・ネットへの送信・アプリの起動など）
 
@@ -538,6 +560,71 @@ PC の Claude Code への頼み方:
 - **係を止めたいとき:** 係の黒い窓を閉じます。もう自動で動かさないときは、`bash ~/frontdesk/front.sh --uninstall` も打ちます
 - **頼みと答えの記録:** `frontdesk\jobs\` にあり、7 日たつと自動で消えます
 
+### 全部消す（元に戻す）
+
+導入で変えた物を、入れた順と逆に戻します。この消し方は、作った人の環境では通して試していません。各行のあとに出る文を確かめながら進めます。
+
+1. **Muse がやる:** 接続の設定・鍵・Tailscale を外します。`<PC名>` は置き換えてから渡します。
+
+```bash
+rm -f ~/.ssh/muse_pc ~/.ssh/muse_pc.pub
+# ~/.ssh/config の「Host musepc」の段（次の Host の行の手前まで）を消す
+awk 'BEGIN{s=0} /^Host musepc$/{s=1; next} s && /^Host /{s=0} !s' ~/.ssh/config > ~/.ssh/config.new && mv ~/.ssh/config.new ~/.ssh/config && chmod 600 ~/.ssh/config
+# PC の記録（known_hosts）を消す
+ssh-keygen -R <PC名>
+# Tailscale からログアウト（ほかの用途で使う場合は飛ばす）
+sudo tailscale logout
+```
+
+   - 管理者なしの形（3-3 の (1)）で入れた場合は、`sudo tailscale logout` の代わりに、次を打ってもらいます
+
+```bash
+~/bin/tailscale --socket=$HOME/.tailscale/tailscaled.sock logout
+pkill -f 'tailscaled --tun=userspace-networking'
+rm -rf ~/.tailscale ~/bin/tailscale ~/bin/tailscaled
+```
+
+2. **本人がやる:** 係の黒い窓を閉じます。続けて、PC 側の AI か本人が Git Bash で、係の自動起動を消します。
+
+```bash
+bash ~/frontdesk/front.sh --uninstall
+```
+
+3. **本人がやる（管理者の PowerShell）:** 鍵・SSH サーバー・設定を戻します。`<公開鍵の 1 行>` を、3-3 で受け取った 1 行に置き換えます。
+
+```powershell
+& {
+$key = '<公開鍵の 1 行>'
+$body = ($key -split ' ')[1]
+# Muse の鍵の行を外す（3-6 で前に制限を付けた行も含めて、この鍵の行だけ）
+foreach ($f in 'C:\ProgramData\ssh\administrators_authorized_keys', "$env:USERPROFILE\.ssh\authorized_keys") {
+  if (Test-Path $f) { (Get-Content $f) | Where-Object { $_ -notmatch [regex]::Escape($body) } | Set-Content $f -Encoding ascii; "鍵を外しました: $f" }
+}
+}
+```
+
+   続けて、SSH サーバーを外します（ほかの用途で SSH サーバーを使う場合は、この枠を飛ばし、下の「SSH サーバーを残す場合」を行います）。
+
+```powershell
+Remove-ItemProperty -Path "HKLM:\SOFTWARE\OpenSSH" -Name DefaultShell -ErrorAction SilentlyContinue
+Stop-Service sshd -ErrorAction SilentlyContinue
+Remove-NetFirewallRule -Name "OpenSSH-Server-In-TCP" -ErrorAction SilentlyContinue
+Remove-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0
+"OK"
+```
+
+   - `Remove-WindowsCapability` のあと、再起動を求められることがあります
+   - `C:\ProgramData\ssh`（SSH サーバーの鍵と設定）は残ります。要らなければ消します
+   - 導入前から `DefaultShell` の設定や `OpenSSH-Server-In-TCP` の規則があった場合は、その行を飛ばします
+
+   **SSH サーバーを残す場合:** 導入で変えた次の 3 つだけを、導入前の値に戻します。
+   - `C:\ProgramData\ssh\sshd_config` の `PasswordAuthentication no`（3-3 の (3)「その 2」）
+   - `HKLM:\SOFTWARE\OpenSSH` の `DefaultShell`（3-3 の (2) の最後の行）
+   - 規則 `OpenSSH-Server-In-TCP` の `RemoteAddress`（3-3 の (2) の 5 行目。導入前の値に `Set-NetFirewallRule -Name "OpenSSH-Server-In-TCP" -RemoteAddress <導入前の値>`）
+
+4. **本人がやる:** Tailscale の管理画面（https://login.tailscale.com/admin/machines ）で、Muse の機械の「…」→「Remove」を選びます。PC の Tailscale も使わないなら、PC の「…」→「Remove」と、Windows の「設定」→「アプリ」から Tailscale の削除
+5. **本人がやる:** 中身を確かめてから、`C:\Users\<フォルダ名>\frontdesk` と `C:\Users\<フォルダ名>\work` を消します（`work` には Claude Code が作ったファイルが入っています）
+
 ## 7. うまくいかないとき
 
 | 出た言葉・様子 | 原因 | 直し方 |
@@ -569,9 +656,7 @@ PC の Claude Code への頼み方:
 
 ## 9. 慣れてきたら足せるもの
 
-- 担当分け: 調査担当・作業担当などに分け、受付が振り分ける
 - 定期実行: 朝・夜のまとめ、PC の状態の見張り
-- 承認カード: Yes / No の確認を、カードの形でまとめる
 - Tailscale の ACL（つながってよい相手の決まり）で、「Muse の機械から PC の 22 番だけ」に絞る
 
 ---
@@ -588,7 +673,7 @@ PC の Claude Code への頼み方:
 - 同時に来た「同じ ID・違う頼み」の片方を断る（黙って別の頼みの答えを返さない）
 - `date` は後ろに何も付けない形だけを許す（`date -f <ファイル>` で `work` の外を読ませない）
 - Claude Code に `--setting-sources ""` と `--permission-mode dontAsk` を渡し、`work` で動かす
-- 断る道具に `CLAUDE.md`・`CLAUDE.local.md`・`.mcp.json`・`.claude` への書き込みと、`~/.musegadget`・`~/frontdesk` を読むことが入っている
+- 断る道具に `CLAUDE.md`・`CLAUDE.local.md`・`.mcp.json`・`.claude` への書き込みと、`~/.musegadget`（ガジェット版の置き場所）・`~/frontdesk` を読むことが入っている
 - スレッド名・ID は小文字の英字・数字・`-`・`_` だけ。大文字と `con`・`nul`・`com1`・`lpt9` などの Windows の予約名は断る
 - 動いている頼みと順番待ちが上限（既定 20 件、`FRONT_MAX_QUEUED`）に届くと、新しい頼みを `@@ERROR` で断り、ジョブを残さない
 - 同じ文で 10 分たった古い頼みは、もう一度動かす。消すときは先に別の名前へ移してから確かめるので、同時に来た新しい頼みは消さない
