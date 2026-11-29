@@ -27,7 +27,6 @@ Muse と自宅 PC の Claude Code を SSH で連携させる手順書。Muse の
 - 常時起動できる Windows 11 の PC
 - Linux 上で動作し、SSH のコマンドを実行できる Muse
 - Claude の有料プラン（Claude Code の利用に必要）
-- 所要時間: 1〜2 時間（うち半分は SSH の準備）
 
 ## 手順
 
